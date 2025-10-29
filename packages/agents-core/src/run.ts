@@ -587,7 +587,7 @@ export class Runner extends RunHooks<any, AgentOutputType<unknown>> {
               state._lastTurnResponse.responseId === 'FAKE_ID'
             ) {
               logger.debug(
-                'Model does not support server-managed conversation state, disabling tracker',
+                `Model does not support server-managed conversation state (responseId: ${state._lastTurnResponse.responseId}), disabling tracker`,
               );
               // Disable the tracker for the rest of this run by setting it to undefined.
               // This will cause subsequent turns to use getTurnInput() which sends full history.
@@ -1026,7 +1026,7 @@ export class Runner extends RunHooks<any, AgentOutputType<unknown>> {
             finalResponse.responseId === 'FAKE_ID'
           ) {
             logger.debug(
-              'Model does not support server-managed conversation state, disabling tracker',
+              `Model does not support server-managed conversation state (responseId: ${finalResponse.responseId}), disabling tracker`,
             );
             // Disable the tracker for the rest of this run by setting it to undefined.
             // This will cause subsequent turns to use getTurnInput() which sends full history.
