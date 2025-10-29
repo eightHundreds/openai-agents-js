@@ -397,7 +397,7 @@ export class Runner extends RunHooks<any, AgentOutputType<unknown>> {
             options.maxTurns ?? DEFAULT_MAX_TURNS,
           );
 
-      const serverConversationTracker =
+      let serverConversationTracker =
         options.conversationId || options.previousResponseId
           ? new ServerConversationTracker({
               conversationId: options.conversationId,
@@ -579,9 +579,24 @@ export class Runner extends RunHooks<any, AgentOutputType<unknown>> {
             state._context.usage.add(state._lastTurnResponse.usage);
             state._noActiveAgentRun = false;
 
-            serverConversationTracker?.trackServerItems(
-              state._lastTurnResponse,
-            );
+            // Check if the model actually supports server-managed conversation state.
+            // If the model returns the sentinel value 'FAKE_ID', it doesn't support it,
+            // so we should disable the tracker and use full history mode.
+            if (
+              serverConversationTracker &&
+              state._lastTurnResponse.responseId === 'FAKE_ID'
+            ) {
+              logger.debug(
+                `Model does not support server-managed conversation state (responseId: ${state._lastTurnResponse.responseId}), disabling tracker`,
+              );
+              // Disable the tracker for the rest of this run by setting it to undefined.
+              // This will cause subsequent turns to use getTurnInput() which sends full history.
+              serverConversationTracker = undefined;
+            } else {
+              serverConversationTracker?.trackServerItems(
+                state._lastTurnResponse,
+              );
+            }
 
             const processedResponse = processModelResponse(
               state._lastTurnResponse,
@@ -798,7 +813,7 @@ export class Runner extends RunHooks<any, AgentOutputType<unknown>> {
     options: StreamRunOptions<TContext>,
     isResumedState: boolean,
   ): Promise<void> {
-    const serverConversationTracker =
+    let serverConversationTracker =
       options.conversationId || options.previousResponseId
         ? new ServerConversationTracker({
             conversationId: options.conversationId,
@@ -1002,7 +1017,24 @@ export class Runner extends RunHooks<any, AgentOutputType<unknown>> {
           }
 
           result.state._lastTurnResponse = finalResponse;
-          serverConversationTracker?.trackServerItems(finalResponse);
+
+          // Check if the model actually supports server-managed conversation state.
+          // If the model returns the sentinel value 'FAKE_ID', it doesn't support it,
+          // so we should disable the tracker and use full history mode.
+          if (
+            serverConversationTracker &&
+            finalResponse.responseId === 'FAKE_ID'
+          ) {
+            logger.debug(
+              `Model does not support server-managed conversation state (responseId: ${finalResponse.responseId}), disabling tracker`,
+            );
+            // Disable the tracker for the rest of this run by setting it to undefined.
+            // This will cause subsequent turns to use getTurnInput() which sends full history.
+            serverConversationTracker = undefined;
+          } else {
+            serverConversationTracker?.trackServerItems(finalResponse);
+          }
+
           result.state._modelResponses.push(result.state._lastTurnResponse);
 
           const processedResponse = processModelResponse(
